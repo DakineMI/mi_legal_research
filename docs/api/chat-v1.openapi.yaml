@@ -1,0 +1,155 @@
+openapi: 3.1.0
+info:
+  title: MI Legal Chat API
+  version: 1.0.0
+  description: ADR-002 with amendments 1-3 (Architect, 2026-11-28). Non-streaming v1. Private/local only, no auth.
+servers:
+  - url: /api/v1
+paths:
+  /chat:
+    post:
+      operationId: postChat
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/ChatRequest' }
+      responses:
+        '200':
+          description: Answered or refused. Refusal is a normal outcome, not an error.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ChatResponse' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '429': { $ref: '#/components/responses/Problem' }
+        '500': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /nodes/{id}:
+    get:
+      operationId: getNode
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Full ADR-001 node.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Node' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+  /nodes/{id}/path:
+    get:
+      operationId: getNodePath
+      parameters:
+        - { name: id, in: path, required: true, schema: { type: string } }
+      responses:
+        '200':
+          description: Ancestor path, root to leaf (the node itself is last).
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/NodePath' }
+        '404': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
+components:
+  responses:
+    Problem:
+      description: RFC 9457 problem details.
+      content:
+        application/problem+json:
+          schema: { $ref: '#/components/schemas/Problem' }
+  schemas:
+    NodeKind:
+      type: string
+      enum: [Corpus, Division, Section, CourtRule]
+    PathNode:
+      type: object
+      required: [id, kind, cite_key, title]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/NodeKind' }
+        cite_key: { type: string }
+        title: { type: string }
+    Node:
+      type: object
+      required: [id, kind, cite_key, title, corpus_id]
+      properties:
+        id: { type: string }
+        kind: { $ref: '#/components/schemas/NodeKind' }
+        cite_key: { type: string }
+        title: { type: string }
+        corpus_id: { type: string }
+        version_tag: { type: [string, 'null'] }
+        text: { type: [string, 'null'] }
+        parent_id: { type: [string, 'null'] }
+        source_uri: { type: [string, 'null'] }
+    NodePath:
+      type: object
+      required: [node_id, path]
+      properties:
+        node_id: { type: string }
+        path:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PathNode' }
+    ChatRequest:
+      type: object
+      required: [question]
+      additionalProperties: false
+      properties:
+        question: { type: string, minLength: 1, maxLength: 2000 }
+        corpus_id: { type: string, description: Omit to use the server-configured MVP corpus. }
+        conversation_id: { type: string, format: uuid }
+    Citation:
+      type: object
+      required: [marker, node_id, cite_key, path]
+      properties:
+        marker: { type: integer, minimum: 1 }
+        node_id: { type: string }
+        cite_key: { type: string }
+        path:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/PathNode' }
+    AnsweredResponse:
+      type: object
+      required: [status, conversation_id, message_id, answer_text, citations]
+      properties:
+        status: { const: answered }
+        conversation_id: { type: string, format: uuid }
+        message_id: { type: string, format: uuid }
+        answer_text: { type: string, description: 'Contains inline markers [1], [2]; each maps 1:1 to a citation.' }
+        citations:
+          type: array
+          minItems: 1
+          items: { $ref: '#/components/schemas/Citation' }
+    RefusedResponse:
+      type: object
+      required: [status, conversation_id, message_id, reason, message, citations]
+      properties:
+        status: { const: refused }
+        conversation_id: { type: string, format: uuid }
+        message_id: { type: string, format: uuid }
+        reason: { type: string, enum: [no_cited_path, out_of_scope] }
+        message: { type: string }
+        citations: { type: array, maxItems: 0, items: {} }
+    ChatResponse:
+      oneOf:
+        - { $ref: '#/components/schemas/AnsweredResponse' }
+        - { $ref: '#/components/schemas/RefusedResponse' }
+      discriminator:
+        propertyName: status
+        mapping:
+          answered: '#/components/schemas/AnsweredResponse'
+          refused: '#/components/schemas/RefusedResponse'
+    Problem:
+      type: object
+      required: [type, title, status, code]
+      properties:
+        type: { type: string, default: about:blank }
+        title: { type: string }
+        status: { type: integer }
+        detail: { type: string }
+        code:
+          type: string
+          enum: [validation_error, not_found, rate_limited, internal_error, store_unavailable]
