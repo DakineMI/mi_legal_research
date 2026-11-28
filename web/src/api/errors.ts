@@ -12,6 +12,8 @@ function codeForStatus(status: number): Problem['code'] {
       return 'rate_limited';
     case 503:
       return 'store_unavailable';
+    case 504:
+      return 'answer_timeout';
     default:
       return 'internal_error';
   }
@@ -46,6 +48,22 @@ export class ChatTimeoutError extends Error {
   }
 }
 
+export class NetworkError extends Error {
+  constructor() {
+    super("Can't reach the chat service. Check your connection and try again.");
+    this.name = 'NetworkError';
+  }
+}
+
+export function isRetryableFailure(failure: ChatFailure): boolean {
+  if (failure instanceof ApiProblemError) {
+    const { status, code } = failure.problem;
+    return status === 429 || status === 503 || status === 504 ||
+      code === 'rate_limited' || code === 'store_unavailable' || code === 'answer_timeout';
+  }
+  return failure instanceof ChatTimeoutError || failure instanceof NetworkError;
+}
+
 export class ContractViolationError extends Error {
   constructor(message: string) {
     super(message);
@@ -63,6 +81,7 @@ export class UnexpectedChatError extends Error {
 export type ChatFailure =
   | ApiProblemError
   | ChatTimeoutError
+  | NetworkError
   | ContractViolationError
   | UnexpectedChatError;
 
@@ -70,6 +89,7 @@ export function isChatFailure(value: unknown): value is ChatFailure {
   return (
     value instanceof ApiProblemError ||
     value instanceof ChatTimeoutError ||
+    value instanceof NetworkError ||
     value instanceof ContractViolationError ||
     value instanceof UnexpectedChatError
   );

@@ -129,7 +129,7 @@ export interface components {
             status: number;
             detail?: string;
             /** @enum {string} */
-            code: "validation_error" | "not_found" | "rate_limited" | "internal_error" | "store_unavailable";
+            code: "validation_error" | "not_found" | "rate_limited" | "internal_error" | "store_unavailable" | "answer_timeout";
         };
     };
     responses: {
@@ -177,6 +177,7 @@ export interface operations {
             429: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
+            504: components["responses"]["Problem"];
         };
     };
     getNode: {

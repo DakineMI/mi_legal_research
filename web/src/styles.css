@@ -23,6 +23,27 @@ h1 {
   color: #444;
 }
 
+.empty h2 {
+  font-size: 1.15rem;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.examples button,
+.retry {
+  padding: 0.5rem 0.85rem;
+  font: inherit;
+  border: 1px solid #174a7e;
+  border-radius: 4px;
+  background: white;
+  color: #174a7e;
+  cursor: pointer;
+}
+
 .composer {
   display: grid;
   gap: 0.5rem;
@@ -88,6 +109,45 @@ h1 {
 
 .citation-heading {
   margin: 0.25rem 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.source-section {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px solid #d5d5db;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.source-section h3 {
+  margin-top: 0;
+  font-size: 1rem;
+}
+
+.source-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.source-fields dt {
+  font-weight: 600;
+}
+
+.source-fields dd {
+  margin: 0;
+}
+
+.section-text {
+  margin-bottom: 0;
 }
 
 .breadcrumbs {
@@ -144,6 +204,12 @@ h1 {
   padding: 0.75rem;
   background: #fff2f2;
   border-left: 4px solid #a12626;
+}
+
+.error .retry {
+  margin-top: 0.35rem;
+  border-color: #a12626;
+  color: #a12626;
 }
 
 .refusal h3,

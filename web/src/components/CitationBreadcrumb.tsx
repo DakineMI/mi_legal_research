@@ -1,50 +1,37 @@
-import { useEffect, useState } from 'react';
 import type { components } from '../api/generated/openapi';
-import { useApi } from '../api/context';
 
 type Citation = components['schemas']['Citation'];
-type Node = components['schemas']['Node'];
+type PathNode = components['schemas']['PathNode'];
 
 /**
- * The citation path from /chat is root-to-leaf. Each crumb is resolved through
- * GET /nodes/{id}; the leaf's version_tag comes from that node response.
+ * The citation path from /chat is root-to-leaf. AnswerMessage fetches each
+ * crumb through GET /nodes/{id}; this component renders the crumbs and lets
+ * any of them select the shared source-section panel.
  */
-export function CitationBreadcrumb({ citation }: { citation: Citation }) {
-  const api = useApi();
-  const [nodes, setNodes] = useState<Record<string, Node>>({});
-  const [selectedId, setSelectedId] = useState<string | null>(null);
-
-  useEffect(() => {
-    let active = true;
-
-    for (const crumb of citation.path) {
-      api
-        .getNode(crumb.id)
-        .then((node) => {
-          if (active) {
-            setNodes((previous) => ({ ...previous, [node.id]: node }));
-          }
-        })
-        .catch(() => {
-          // The path data is still usable if node details are unavailable.
-        });
-    }
-
-    return () => {
-      active = false;
-    };
-  }, [api, citation.path]);
-
-  const selected = selectedId === null ? undefined : nodes[selectedId];
-
+export function CitationBreadcrumb({
+  citation,
+  selectedId,
+  onSelect,
+  nodes,
+}: {
+  citation: Citation;
+  selectedId: string | null;
+  onSelect: (id: string) => void;
+  nodes: Record<string, components['schemas']['Node']>;
+}) {
   return (
     <li id={`citation-${citation.marker}`} className="citation" tabIndex={-1}>
-      <p className="citation-heading">
+      <button
+        type="button"
+        className="citation-heading"
+        aria-pressed={selectedId === citation.node_id}
+        onClick={() => onSelect(citation.node_id)}
+      >
         <strong>Citation {citation.marker}</strong> · {citation.cite_key}
-      </p>
+      </button>
       <nav aria-label={`Citation ${citation.marker} root-to-leaf path`}>
         <ol className="breadcrumbs">
-          {citation.path.map((crumb, index) => {
+          {citation.path.map((crumb: PathNode, index) => {
             const leaf = index === citation.path.length - 1;
             const node = nodes[crumb.id];
             const label = node?.title || crumb.title || crumb.cite_key;
@@ -54,7 +41,7 @@ export function CitationBreadcrumb({ citation }: { citation: Citation }) {
                   type="button"
                   className="crumb"
                   aria-pressed={selectedId === crumb.id}
-                  onClick={() => setSelectedId(crumb.id)}
+                  onClick={() => onSelect(crumb.id)}
                 >
                   {label}
                 </button>
@@ -68,11 +55,6 @@ export function CitationBreadcrumb({ citation }: { citation: Citation }) {
           })}
         </ol>
       </nav>
-      {selected ? (
-        <p className="node-detail" data-testid={`node-detail-${citation.marker}`}>
-          {selected.cite_key} · {selected.kind} · {selected.corpus_id}
-        </p>
-      ) : null}
     </li>
   );
 }

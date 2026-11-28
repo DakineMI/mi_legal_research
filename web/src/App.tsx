@@ -1,7 +1,7 @@
 import { useRef, useState, type FormEvent } from 'react';
 import type { ApiClient, ChatResponse } from './api/client';
 import { ApiProvider, useApi } from './api/context';
-import { isChatFailure, UnexpectedChatError, type ChatFailure } from './api/errors';
+import { isChatFailure, NetworkError, UnexpectedChatError, type ChatFailure } from './api/errors';
 import { AnswerMessage } from './components/AnswerMessage';
 import { ErrorMessage } from './components/ErrorMessage';
 import { RefusalMessage } from './components/RefusalMessage';
@@ -9,17 +9,30 @@ import { RefusalMessage } from './components/RefusalMessage';
 interface Turn {
   id: number;
   question: string;
-  outcome: ChatResponse | ChatFailure;
+  outcome?: ChatResponse | ChatFailure;
 }
 
-function Outcome({ outcome }: { outcome: ChatResponse | ChatFailure }) {
-  if (isChatFailure(outcome)) {
-    return <ErrorMessage failure={outcome} />;
+const examples = [
+  'What is first-degree murder in Michigan?',
+  'uncited question',
+  'weather question',
+];
+
+function Outcome({ turn, onRetry }: { turn: Turn; onRetry: (turn: Turn) => void }) {
+  if (!turn.outcome) {
+    return (
+      <p className="pending" role="status">
+        Asking…
+      </p>
+    );
   }
-  if (outcome.status === 'answered') {
-    return <AnswerMessage answer={outcome} />;
+  if (isChatFailure(turn.outcome)) {
+    return <ErrorMessage failure={turn.outcome} onRetry={() => onRetry(turn)} />;
   }
-  return <RefusalMessage refusal={outcome} />;
+  if (turn.outcome.status === 'answered') {
+    return <AnswerMessage answer={turn.outcome} />;
+  }
+  return <RefusalMessage refusal={turn.outcome} />;
 }
 
 function ChatScreen() {
@@ -28,8 +41,26 @@ function ChatScreen() {
   const [pending, setPending] = useState(false);
   const [turns, setTurns] = useState<Turn[]>([]);
   const nextId = useRef(1);
+  const inputRef = useRef<HTMLInputElement>(null);
 
-  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function send(asked: string, id: number) {
+    setPending(true);
+    try {
+      const outcome = await api.postChat(asked);
+      setTurns((previous) => previous.map((turn) => (turn.id === id ? { ...turn, outcome } : turn)));
+    } catch (error) {
+      const outcome: ChatFailure = isChatFailure(error)
+        ? error
+        : error instanceof TypeError
+          ? new NetworkError()
+          : new UnexpectedChatError();
+      setTurns((previous) => previous.map((turn) => (turn.id === id ? { ...turn, outcome } : turn)));
+    } finally {
+      setPending(false);
+    }
+  }
+
+  function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const asked = question.trim();
     if (!asked || pending) {
@@ -37,18 +68,14 @@ function ChatScreen() {
     }
 
     setQuestion('');
-    setPending(true);
     const id = nextId.current++;
+    setTurns((previous) => [...previous, { id, question: asked }]);
+    void send(asked, id);
+  }
 
-    try {
-      const outcome = await api.postChat(asked);
-      setTurns((previous) => [...previous, { id, question: asked, outcome }]);
-    } catch (error) {
-      const outcome: ChatFailure = isChatFailure(error) ? error : new UnexpectedChatError();
-      setTurns((previous) => [...previous, { id, question: asked, outcome }]);
-    } finally {
-      setPending(false);
-    }
+  function fillExample(example: string) {
+    setQuestion(example);
+    inputRef.current?.focus();
   }
 
   return (
@@ -60,6 +87,7 @@ function ChatScreen() {
         <label htmlFor="question">Question</label>
         <input
           id="question"
+          ref={inputRef}
           name="question"
           type="text"
           required
@@ -82,13 +110,26 @@ function ChatScreen() {
         data-testid="answer-region"
       >
         {turns.length === 0 ? (
-          <p className="empty">No questions yet.</p>
+          <div className="empty" data-testid="empty-state">
+            <h2>Start with a cited question</h2>
+            <p>
+              Ask about Michigan statutes and court rules. This chat answers only with citations
+              and refuses questions it cannot support.
+            </p>
+            <div className="examples" aria-label="Example questions">
+              {examples.map((example) => (
+                <button key={example} type="button" onClick={() => fillExample(example)}>
+                  {example}
+                </button>
+              ))}
+            </div>
+          </div>
         ) : (
           turns.map((turn) => (
             <article key={turn.id} className="turn">
               <h2>Question</h2>
               <p className="asked">{turn.question}</p>
-              <Outcome outcome={turn.outcome} />
+              <Outcome turn={turn} onRetry={(failed) => void send(failed.question, failed.id)} />
             </article>
           ))
         )}

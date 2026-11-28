@@ -3,6 +3,7 @@ import { validateChatResponse } from './contract';
 import {
   ApiProblemError,
   ChatTimeoutError,
+  NetworkError,
   problemForStatus,
   type Problem,
 } from './errors';
@@ -90,6 +91,9 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       } catch (error) {
         if (timedOut) {
           throw new ChatTimeoutError(timeoutMs);
+        }
+        if (error instanceof TypeError) {
+          throw new NetworkError();
         }
         throw error;
       } finally {

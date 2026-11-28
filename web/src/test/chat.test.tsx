@@ -1,15 +1,16 @@
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
-import { http, HttpResponse } from 'msw';
+import { HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
 import App from '../App';
 import { CHAT_TIMEOUT_MS, createApiClient } from '../api/client';
 import { fixtureNodes } from '../api/fixtures/data';
-import { fixtureKeywords } from '../api/fixtures/handlers';
+import { createSpecHandlers, fixtureKeywords } from '../api/fixtures/handlers';
 import {
   groundedAnswer,
   noCitedPathRefusal,
   outOfScopeRefusal,
+  problemForOperation,
 } from '../api/fixtures/responses';
 import { server } from '../api/fixtures/server';
 import { ChatTimeoutError } from '../api/errors';
@@ -17,7 +18,7 @@ import { ChatTimeoutError } from '../api/errors';
 async function ask(question: string): Promise<UserEvent> {
   const user = userEvent.setup();
   render(<App />);
-  await user.type(screen.getByLabelText(/question/i), question);
+  await user.type(screen.getByLabelText('Question'), question);
   await user.click(screen.getByRole('button', { name: /^ask$/i }));
   return user;
 }
@@ -49,10 +50,14 @@ describe('answered replies', () => {
   it('renders root-to-leaf breadcrumbs with one node GET per crumb and leaf version tags', async () => {
     const requested: string[] = [];
     server.use(
-      http.get('*/api/v1/nodes/:id', ({ params, request }) => {
-        requested.push(request.url);
-        const node = fixtureNodes.find((candidate) => candidate.id === String(params.id));
-        return node ? HttpResponse.json(node) : HttpResponse.json({}, { status: 404 });
+      ...createSpecHandlers({
+        getNode: ({ params, request }) => {
+          requested.push(request.url);
+          const node = fixtureNodes.find((candidate) => candidate.id === String(params.id));
+          return node
+            ? HttpResponse.json(node)
+            : HttpResponse.json(problemForOperation('getNode', 404), { status: 404 });
+        },
       }),
     );
 
@@ -75,13 +80,14 @@ describe('answered replies', () => {
     expect(screen.getByTestId('version-tag-2')).toHaveTextContent('Version 2023-2');
   });
 
-  it('makes each crumb clickable and shows the fetched node detail', async () => {
+  it('makes each crumb clickable and opens its source section', async () => {
     const user = await ask(fixtureKeywords.answered);
     const crumb = await within(document.getElementById('citation-1')!).findByRole('button', {
       name: 'First-degree murder',
     });
     await user.click(crumb);
-    expect(await screen.findByTestId('node-detail-1')).toHaveTextContent('MCL 750.316');
+    const panel = screen.getByRole('region', { name: 'Source section' });
+    expect(within(panel).getByTestId('section-cite-key')).toHaveTextContent('MCL 750.316');
   });
 });
 

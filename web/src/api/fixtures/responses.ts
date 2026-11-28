@@ -1,12 +1,66 @@
 import type { components } from '../generated/openapi';
 import type { Problem } from '../errors';
 import { pathForNode } from './data';
+import { spec, specOperations } from './spec';
 
 type AnsweredResponse = components['schemas']['AnsweredResponse'];
 type RefusedResponse = components['schemas']['RefusedResponse'];
 
 const conversationId = '11111111-1111-4111-8111-111111111111';
 const messageId = '22222222-2222-4222-8222-222222222222';
+
+export type ProblemStatus = 400 | 404 | 429 | 500 | 503 | 504;
+
+const problemCodes: Record<ProblemStatus, Problem['code']> = {
+  400: 'validation_error',
+  404: 'not_found',
+  429: 'rate_limited',
+  500: 'internal_error',
+  503: 'store_unavailable',
+  504: 'answer_timeout',
+};
+
+const problemTitles: Record<ProblemStatus, string> = {
+  400: 'Invalid request',
+  404: 'Node not found',
+  429: 'Rate limited',
+  500: 'Internal server error',
+  503: 'Store unavailable',
+  504: 'Answer timed out',
+};
+
+const problemDetails: Record<ProblemStatus, string> = {
+  400: 'Question must be between 1 and 2000 characters.',
+  404: 'No node exists with that identifier.',
+  429: 'Internal rate-limit detail that must not leak into the UI.',
+  500: 'The chat service failed unexpectedly.',
+  503: 'The legal graph store is not available.',
+  504: 'The answer generation exceeded the 25 second deadline.',
+};
+
+/** Build a problem from a response status the operation actually declares. */
+export function problemForOperation(operationId: string, status: ProblemStatus): Problem {
+  const operation = specOperations.find((candidate) => candidate.operationId === operationId);
+  if (!operation || !operation.responseStatuses.includes(String(status))) {
+    throw new Error(`${operationId} does not declare a ${status} response`);
+  }
+  const code = problemCodes[status];
+  const allowedCodes = spec.components.schemas.Problem?.properties?.code?.enum ?? [];
+  if (!allowedCodes.includes(code)) {
+    throw new Error(`${code} is not declared in the spec's Problem.code enum`);
+  }
+  return {
+    type: 'about:blank',
+    title: problemTitles[status],
+    status,
+    detail: problemDetails[status],
+    code,
+  };
+}
+
+export function problem(status: ProblemStatus): Problem {
+  return problemForOperation('postChat', status);
+}
 
 export const groundedAnswer: AnsweredResponse = {
   status: 'answered',
@@ -54,48 +108,3 @@ export const missingMarkerResponse: AnsweredResponse = {
   ...groundedAnswer,
   answer_text: 'First-degree murder is defined in MCL 750.316 [7].',
 };
-
-export function problem(status: 400 | 404 | 429 | 500 | 503): Problem {
-  switch (status) {
-    case 400:
-      return {
-        type: 'about:blank',
-        title: 'Invalid request',
-        status,
-        detail: 'Question must be between 1 and 2000 characters.',
-        code: 'validation_error',
-      };
-    case 404:
-      return {
-        type: 'about:blank',
-        title: 'Node not found',
-        status,
-        detail: 'No node exists with that identifier.',
-        code: 'not_found',
-      };
-    case 429:
-      return {
-        type: 'about:blank',
-        title: 'Rate limited',
-        status,
-        detail: 'Internal rate-limit detail that must not leak into the UI.',
-        code: 'rate_limited',
-      };
-    case 500:
-      return {
-        type: 'about:blank',
-        title: 'Internal server error',
-        status,
-        detail: 'The chat service failed unexpectedly.',
-        code: 'internal_error',
-      };
-    case 503:
-      return {
-        type: 'about:blank',
-        title: 'Store unavailable',
-        status,
-        detail: 'The legal graph store is not available.',
-        code: 'store_unavailable',
-      };
-  }
-}

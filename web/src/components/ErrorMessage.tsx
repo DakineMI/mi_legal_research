@@ -2,18 +2,35 @@ import {
   ApiProblemError,
   ChatTimeoutError,
   ContractViolationError,
+  isRetryableFailure,
+  NetworkError,
   type ChatFailure,
 } from '../api/errors';
 
-export function ErrorMessage({ failure }: { failure: ChatFailure }) {
+export function ErrorMessage({
+  failure,
+  onRetry,
+}: {
+  failure: ChatFailure;
+  onRetry?: () => void;
+}) {
   let title = 'Conversation error';
   let message = 'The request could not be completed.';
 
-  if (failure instanceof ApiProblemError) {
-    const { status } = failure.problem;
-    if (status === 429 || failure.problem.code === 'rate_limited') {
+  if (failure instanceof NetworkError) {
+    title = 'Connection problem';
+    message = failure.message;
+  } else if (failure instanceof ApiProblemError) {
+    const { status, code } = failure.problem;
+    if (status === 429 || code === 'rate_limited') {
       title = 'Please try again';
       message = 'Too many requests. Please wait a moment and try again.';
+    } else if (status === 504 || code === 'answer_timeout') {
+      title = 'Answer timed out';
+      message = 'The answer took too long. Please try again.';
+    } else if (status === 503 || code === 'store_unavailable') {
+      title = 'Store unavailable';
+      message = failure.problem.detail ?? 'The legal graph store is not available. Please try again.';
     } else {
       title = failure.problem.title || 'Conversation error';
       message = failure.problem.detail ?? 'The request could not be completed.';
@@ -32,7 +49,12 @@ export function ErrorMessage({ failure }: { failure: ChatFailure }) {
   return (
     <div className="error" role="alert" tabIndex={0} data-testid="error">
       <h3>{title}</h3>
-      <p>{message}</p>
+      <p data-testid="error-message">{message}</p>
+      {isRetryableFailure(failure) && onRetry ? (
+        <button type="button" className="retry" onClick={onRetry}>
+          Retry
+        </button>
+      ) : null}
     </div>
   );
 }
