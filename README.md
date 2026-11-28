@@ -19,5 +19,19 @@ uv run pytest -q
 uv run python -m mi_legal.ingest --db ./mi_legal.db
 ```
 
-The HTTP/chat endpoint is **out of scope for Order 1**; it is specified in
-`docs/ADR-002-chat-api.md` and will be built in later orders.
+## Chat API v1 (ADR-002)
+
+The backend also serves the non-streaming chat API (FastAPI + uvicorn) at
+`/api/v1`, bound to `127.0.0.1` by default. Ingest first, then run:
+
+```sh
+cd backend
+uv run python -m mi_legal.ingest --db ./mi_legal.db
+uv run uvicorn mi_legal.api.server:app --host 127.0.0.1 --port 8000
+```
+
+Answerer configuration (`ANSWERER_BASE_URL`, `ANSWERER_MODEL`, optional
+`ANSWERER_API_KEY`), the default local model and why, and the `HOST` override
+are documented in [`backend/README.md`](backend/README.md). The API is
+private/local only, with no auth or CORS; the contract is
+`docs/api/chat-v1.openapi.yaml`.

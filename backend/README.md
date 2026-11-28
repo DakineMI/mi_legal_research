@@ -1,8 +1,8 @@
-# MI Legal backend — Order 1 ingest
+# MI Legal backend — graph ingest and chat API v1
 
-Stdlib-only Python package (`mi_legal`) that loads a small MCL/MCR hierarchy
-into the ADR-001 `LegalGraphStore` port. There is no HTTP server here; the
-chat API is Orders 3–4 (see `../docs/ADR-002-chat-api.md`).
+Python package (`mi_legal`) that loads a small MCL/MCR hierarchy into the
+ADR-001 `LegalGraphStore` port and serves the ADR-002 v1 chat API over it.
+The graph layer is stdlib-only; the API adds FastAPI, uvicorn, and Pydantic v2.
 
 ## Setup and tests
 
@@ -13,8 +13,14 @@ uv sync
 uv run pytest -q
 ```
 
-Plain `pip install -e '.[dev]'` / `python -m pytest -q` also works. Runtime
-dependencies: none (Python 3.11+ standard library only; `sqlite3`).
+API tests run the same graph-backed assertions on the in-memory stub and
+SQLite and validate real responses against `../docs/api/chat-v1.openapi.yaml`
+with openapi-core; no live model is called. Ruff is not configured in this
+repo.
+
+Plain `pip install -e '.[dev]'` / `python -m pytest -q` also works. Python
+3.11+; the graph layer uses only the standard library (`sqlite3`), and the
+API adds FastAPI, uvicorn, and Pydantic v2.
 
 ## Ingest
 
@@ -31,6 +37,60 @@ JSON shape as the packaged one: `{"corpus_id": ..., "nodes": [...]}` with
 `{"id", "kind", "cite_key", "title", "text", "source_uri", "version_tag",
 "parent_id"}` records (`parent_id` is `null` for the root). The loader
 writes only through `LegalGraphStore`, never direct SQL.
+
+## Chat API v1 (ADR-002, amendments 1–4)
+
+Ingest a database first, then serve the API:
+
+```sh
+cd backend
+uv run python -m mi_legal.ingest --db ./mi_legal.db
+uv run uvicorn mi_legal.api.server:app --host 127.0.0.1 --port 8000
+# equivalent: uv run python -m mi_legal.api.server
+```
+
+The server binds **`127.0.0.1`** by default; set `HOST` (and optionally `PORT`,
+default `8000`) to override. `MI_LEGAL_DB` selects the SQLite file (default
+`./mi_legal.db`). v1 is non-streaming, unauthenticated, and for private/local
+use only. There is no CORS middleware: the web app uses a Vite dev proxy for
+`/api` and is otherwise same-origin. Do not expose this server publicly.
+
+Endpoints (mounted at `/api/v1`, exactly as in
+`../docs/api/chat-v1.openapi.yaml`):
+
+- `POST /api/v1/chat` — `200` with `answered` or `refused`; refusals are a
+  normal outcome (`no_cited_path` when nothing citable was retrieved or the
+  citations fail validation, `out_of_scope` when the model sets that flag).
+- `GET /api/v1/nodes/{id}` — API node DTO with nullable `parent_id`, derived
+  from `ancestor_path`; no port changes.
+- `GET /api/v1/nodes/{id}/path` — root-to-leaf breadcrumb.
+
+Errors are RFC 9457 `application/problem+json` with `type: about:blank` and a
+machine-readable `code`. The answerer deadline is 25 s (under the client's
+30 s); exceeding it returns `504` / `answer_timeout`. Every `answered` body
+has at least one citation whose `node_id` was actually retrieved and whose
+path checks out against the store; otherwise the response is a `no_cited_path`
+refusal. Conversation history is stored in `conversations` and `messages`
+tables in the **same** SQLite file as the graph, and the answerer receives the
+last six stored message rows.
+
+### Answerer configuration
+
+| Env var | Default | Purpose |
+| --- | --- | --- |
+| `ANSWERER_BASE_URL` | `http://127.0.0.1:11434/v1` | OpenAI-compatible chat-completions endpoint (Ollama default; LM Studio also works) |
+| `ANSWERER_MODEL` | `qwen2.5:3b-instruct` | Local instruct model |
+| `ANSWERER_API_KEY` | unset | Optional bearer token |
+
+The default model is **`qwen2.5:3b-instruct`**: a ~3B-parameter instruct model
+(~4B class), small enough for Jonathan's Mac (roughly 2 GB of weights, well
+under the ~9B local ceiling), and reliable at the strict JSON-output shape the
+backend requires. Anything up to ~9B can be selected by setting
+`ANSWERER_MODEL`. The model only sees retrieved node ids and texts; it returns
+`{answer_text, citations: [{marker, node_id}], out_of_scope}`. The backend
+fills `cite_key` and `path` and validates every citation. `uv run python -m
+mi_legal.ingest` and the API tests never call a live model; the adapter's live
+test is skipped unless `ANSWERER_BASE_URL` is set.
 
 ## Port summary
 
