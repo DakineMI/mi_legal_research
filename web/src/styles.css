@@ -1,0 +1,158 @@
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #1b1b1b;
+  background: #f7f7f8;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+h1 {
+  font-size: 1.75rem;
+}
+
+.intro {
+  color: #444;
+}
+
+.composer {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.5rem 0;
+}
+
+.composer input {
+  padding: 0.65rem;
+  font: inherit;
+  border: 1px solid #777;
+  border-radius: 4px;
+}
+
+.composer button {
+  justify-self: start;
+  padding: 0.6rem 1.2rem;
+  font: inherit;
+  border: 1px solid #174a7e;
+  border-radius: 4px;
+  background: #174a7e;
+  color: white;
+  cursor: pointer;
+}
+
+.composer button:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.conversation {
+  display: grid;
+  gap: 1rem;
+}
+
+.turn {
+  padding: 1rem;
+  background: white;
+  border: 1px solid #d5d5db;
+  border-radius: 6px;
+}
+
+.turn h2 {
+  font-size: 1rem;
+  margin: 0 0 0.25rem;
+}
+
+.asked {
+  margin-top: 0;
+  font-weight: 600;
+}
+
+.answer a {
+  color: #0b4f9e;
+}
+
+.citations {
+  padding-left: 1.25rem;
+}
+
+.citation {
+  margin-bottom: 0.75rem;
+}
+
+.citation-heading {
+  margin: 0.25rem 0;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.breadcrumbs li::after {
+  content: "›";
+  margin-left: 0.75rem;
+  color: #555;
+}
+
+.breadcrumbs li:last-child::after {
+  content: "";
+}
+
+.crumb {
+  border: 0;
+  background: none;
+  color: #0b4f9e;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.crumb[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.version,
+.node-detail,
+.reason {
+  color: #444;
+  font-size: 0.9rem;
+}
+
+.node-detail {
+  margin: 0.35rem 0 0;
+}
+
+.refusal {
+  padding: 0.75rem;
+  background: #f0f4f8;
+  border-left: 4px solid #54799c;
+}
+
+.error {
+  padding: 0.75rem;
+  background: #fff2f2;
+  border-left: 4px solid #a12626;
+}
+
+.refusal h3,
+.error h3 {
+  margin-top: 0;
+  font-size: 1rem;
+}
+
+:focus-visible {
+  outline: 3px solid #0b4f9e;
+  outline-offset: 2px;
+}
