@@ -1,0 +1,25 @@
+[project]
+name = "mi_legal"
+version = "0.1.0"
+description = "Michigan legal graph ingest (Order 1)"
+requires-python = ">=3.11"
+dependencies = []
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling>=1.25"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["mi_legal"]
+
+[tool.hatch.build]
+include = [
+    "mi_legal/**/*.py",
+    "mi_legal/ingest/fixtures/*.json",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
