@@ -1,8 +1,8 @@
 openapi: 3.1.0
 info:
   title: MI Legal Chat API
-  version: 1.0.0
-  description: ADR-002 with amendments 1-4 (Architect, 2026-11-28). Non-streaming v1. Private/local only, no auth.
+  version: 1.1.0
+  description: ADR-002 with amendments 1-5 (Architect, 2026-11-28). Non-streaming v1. Private/local only, no auth.
 servers:
   - url: /api/v1
 paths:
@@ -101,6 +101,10 @@ components:
         question: { type: string, minLength: 1, maxLength: 2000 }
         corpus_id: { type: string, description: Omit to use the server-configured MVP corpus. }
         conversation_id: { type: string, format: uuid }
+    Disclaimer:
+      type: string
+      minLength: 1
+      description: 'Not-legal-advice notice. Required on every answered and refused response; text comes from one server constant (PO approves wording). Never repeated inside answer_text or message; clients render it from this field on every response.'
     Citation:
       type: object
       required: [marker, node_id, cite_key, path]
@@ -114,7 +118,7 @@ components:
           items: { $ref: '#/components/schemas/PathNode' }
     AnsweredResponse:
       type: object
-      required: [status, conversation_id, message_id, answer_text, citations]
+      required: [status, conversation_id, message_id, answer_text, citations, disclaimer]
       properties:
         status: { const: answered }
         conversation_id: { type: string, format: uuid }
@@ -124,9 +128,10 @@ components:
           type: array
           minItems: 1
           items: { $ref: '#/components/schemas/Citation' }
+        disclaimer: { $ref: '#/components/schemas/Disclaimer' }
     RefusedResponse:
       type: object
-      required: [status, conversation_id, message_id, reason, message, citations]
+      required: [status, conversation_id, message_id, reason, message, citations, disclaimer]
       properties:
         status: { const: refused }
         conversation_id: { type: string, format: uuid }
@@ -134,6 +139,7 @@ components:
         reason: { type: string, enum: [no_cited_path, out_of_scope] }
         message: { type: string }
         citations: { type: array, maxItems: 0, items: {} }
+        disclaimer: { $ref: '#/components/schemas/Disclaimer' }
     ChatResponse:
       oneOf:
         - { $ref: '#/components/schemas/AnsweredResponse' }
