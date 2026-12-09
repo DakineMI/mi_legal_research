@@ -28,9 +28,12 @@ The CLI prints the number of nodes and parent edges loaded. `--db :memory:`
 is allowed. Re-running with the same fixture is idempotent: ids and edges
 are stable, so the counts stay the same. A custom fixture uses the same
 JSON shape as the packaged one: `{"corpus_id": ..., "nodes": [...]}` with
-`{"id", "kind", "cite_key", "title", "text", "source_uri", "version_tag",
-"parent_id"}` records (`parent_id` is `null` for the root). The loader
-writes only through `LegalGraphStore`, never direct SQL.
+`{"id", "kind", "cite_key", "title", "corpus_id", "text", "source_uri",
+"version_tag", "parent_id"}` records. Every record's `corpus_id` must equal
+the file's; `parent_id` is required and is `null` for roots. The loader
+writes only through the store, never direct SQL, and re-ingesting a fixture
+removes nodes of that corpus that are no longer listed. Writes are atomic:
+a failed ingest leaves the store unchanged.
 
 ## Port summary
 
