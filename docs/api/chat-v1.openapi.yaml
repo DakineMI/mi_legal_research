@@ -1,8 +1,16 @@
 openapi: 3.1.0
 info:
   title: MI Legal Chat API
-  version: 1.1.0
-  description: ADR-002 with amendments 1-5 (Architect, 2026-11-28). Non-streaming v1. Private/local only, no auth.
+  version: 1.2.0
+  description: >-
+    ADR-002 with amendments 1-6 (Architect). Non-streaming v1. Private/local only, no auth.
+    1.2.0 (amendment 6, 2026-12-09): server-side disclaimer acknowledgement. The acknowledgement is stored in the
+    server's SQL store, never in browser storage, so it survives browser changes, cleared storage and client
+    reinstalls. It is keyed by (user_key, disclaimer_version); user_key is the constant "local" while the API has no
+    auth, and becomes the authenticated subject if auth is ever added (no contract change). A new disclaimer
+    version means no acknowledgement exists yet, so everyone acknowledges again. POST /chat is refused with
+    428 acknowledgement_required until the current version is acknowledged. Every answered and refused response
+    still carries disclaimer and now also disclaimer_version.
 servers:
   - url: /api/v1
 paths:
@@ -22,10 +30,46 @@ paths:
               schema: { $ref: '#/components/schemas/ChatResponse' }
         '400': { $ref: '#/components/responses/Problem' }
         '404': { $ref: '#/components/responses/Problem' }
+        '428':
+          description: acknowledgement_required. The current disclaimer version has not been acknowledged; nothing is stored or sent to the answerer.
+          content:
+            application/problem+json:
+              schema: { $ref: '#/components/schemas/Problem' }
         '429': { $ref: '#/components/responses/Problem' }
         '500': { $ref: '#/components/responses/Problem' }
         '503': { $ref: '#/components/responses/Problem' }
         '504': { $ref: '#/components/responses/Problem' }
+  /acknowledgement:
+    get:
+      operationId: getAcknowledgement
+      description: Current disclaimer text and version, and whether this user has acknowledged that version.
+      responses:
+        '200':
+          description: Acknowledgement state for the current disclaimer version.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Acknowledgement' }
+        '503': { $ref: '#/components/responses/Problem' }
+    put:
+      operationId: putAcknowledgement
+      description: >-
+        Records that this user acknowledged the given disclaimer version. Idempotent: repeating it returns 200 with
+        the original acknowledged_at. A version that is not current returns 409 disclaimer_version_stale; the client
+        re-reads GET /acknowledgement and shows the new text.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: '#/components/schemas/AcknowledgementRequest' }
+      responses:
+        '200':
+          description: Acknowledged.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Acknowledgement' }
+        '400': { $ref: '#/components/responses/Problem' }
+        '409': { $ref: '#/components/responses/Problem' }
+        '503': { $ref: '#/components/responses/Problem' }
   /nodes/{id}:
     get:
       operationId: getNode
@@ -105,6 +149,25 @@ components:
       type: string
       minLength: 1
       description: 'Not-legal-advice notice. Required on every answered and refused response; text comes from one server constant (PO approves wording). Never repeated inside answer_text or message; clients render it from this field on every response.'
+    DisclaimerVersion:
+      type: string
+      minLength: 1
+      description: Opaque version id of the server disclaimer constant (for example 2026-12-09.1). Changes whenever the wording changes; PO approves each version.
+    Acknowledgement:
+      type: object
+      required: [disclaimer, disclaimer_version, acknowledged, acknowledged_at]
+      additionalProperties: false
+      properties:
+        disclaimer: { $ref: '#/components/schemas/Disclaimer' }
+        disclaimer_version: { $ref: '#/components/schemas/DisclaimerVersion' }
+        acknowledged: { type: boolean, description: True only for the current version. }
+        acknowledged_at: { type: [string, 'null'], format: date-time }
+    AcknowledgementRequest:
+      type: object
+      required: [disclaimer_version]
+      additionalProperties: false
+      properties:
+        disclaimer_version: { $ref: '#/components/schemas/DisclaimerVersion' }
     Citation:
       type: object
       required: [marker, node_id, cite_key, path]
@@ -118,7 +181,7 @@ components:
           items: { $ref: '#/components/schemas/PathNode' }
     AnsweredResponse:
       type: object
-      required: [status, conversation_id, message_id, answer_text, citations, disclaimer]
+      required: [status, conversation_id, message_id, answer_text, citations, disclaimer, disclaimer_version]
       properties:
         status: { const: answered }
         conversation_id: { type: string, format: uuid }
@@ -129,9 +192,10 @@ components:
           minItems: 1
           items: { $ref: '#/components/schemas/Citation' }
         disclaimer: { $ref: '#/components/schemas/Disclaimer' }
+        disclaimer_version: { $ref: '#/components/schemas/DisclaimerVersion' }
     RefusedResponse:
       type: object
-      required: [status, conversation_id, message_id, reason, message, citations, disclaimer]
+      required: [status, conversation_id, message_id, reason, message, citations, disclaimer, disclaimer_version]
       properties:
         status: { const: refused }
         conversation_id: { type: string, format: uuid }
@@ -140,6 +204,7 @@ components:
         message: { type: string }
         citations: { type: array, maxItems: 0, items: {} }
         disclaimer: { $ref: '#/components/schemas/Disclaimer' }
+        disclaimer_version: { $ref: '#/components/schemas/DisclaimerVersion' }
     ChatResponse:
       oneOf:
         - { $ref: '#/components/schemas/AnsweredResponse' }
@@ -159,4 +224,4 @@ components:
         detail: { type: string }
         code:
           type: string
-          enum: [validation_error, not_found, rate_limited, internal_error, store_unavailable, answer_timeout]
+          enum: [validation_error, not_found, rate_limited, internal_error, store_unavailable, answer_timeout, acknowledgement_required, disclaimer_version_stale]
