@@ -8,6 +8,10 @@ function codeForStatus(status: number): Problem['code'] {
       return 'validation_error';
     case 404:
       return 'not_found';
+    case 409:
+      return 'disclaimer_version_stale';
+    case 428:
+      return 'acknowledgement_required';
     case 429:
       return 'rate_limited';
     case 503:
@@ -55,11 +59,31 @@ export class NetworkError extends Error {
   }
 }
 
+export function isAcknowledgementRequired(failure: unknown): failure is ApiProblemError {
+  return (
+    failure instanceof ApiProblemError &&
+    (failure.problem.status === 428 || failure.problem.code === 'acknowledgement_required')
+  );
+}
+
+export function isDisclaimerVersionStale(failure: unknown): failure is ApiProblemError {
+  return (
+    failure instanceof ApiProblemError &&
+    (failure.problem.status === 409 || failure.problem.code === 'disclaimer_version_stale')
+  );
+}
+
 export function isRetryableFailure(failure: ChatFailure): boolean {
   if (failure instanceof ApiProblemError) {
     const { status, code } = failure.problem;
-    return status === 429 || status === 503 || status === 504 ||
-      code === 'rate_limited' || code === 'store_unavailable' || code === 'answer_timeout';
+    return (
+      status === 429 ||
+      status === 503 ||
+      status === 504 ||
+      code === 'rate_limited' ||
+      code === 'store_unavailable' ||
+      code === 'answer_timeout'
+    );
   }
   return failure instanceof ChatTimeoutError || failure instanceof NetworkError;
 }

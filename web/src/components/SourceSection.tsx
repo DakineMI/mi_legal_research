@@ -5,9 +5,15 @@ type Node = components['schemas']['Node'];
 export function SourceSection({
   node,
   loading = false,
+  error = false,
+  onRetry,
+  retryDisabled = false,
 }: {
   node?: Node;
   loading?: boolean;
+  error?: boolean;
+  onRetry?: () => void;
+  retryDisabled?: boolean;
 }) {
   return (
     <section
@@ -34,6 +40,15 @@ export function SourceSection({
             {node.text ?? 'No text available for this node.'}
           </p>
         </>
+      ) : error ? (
+        <div role="alert" data-testid="source-error">
+          <p>Could not load this source section.</p>
+          {onRetry ? (
+            <button type="button" className="retry" onClick={onRetry} disabled={retryDisabled}>
+              {retryDisabled ? 'Retrying…' : 'Retry'}
+            </button>
+          ) : null}
+        </div>
       ) : (
         <p>{loading ? 'Loading source section…' : 'Select a citation or crumb to see its source section.'}</p>
       )}

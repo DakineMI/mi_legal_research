@@ -15,4 +15,7 @@ export const fixtureKeywords = {
   emptyCitations: 'empty citations',
   missingMarker: 'missing marker',
   missingDisclaimer: 'missing disclaimer',
+  missingDisclaimerVersion: 'missing disclaimer version',
+  ackStale: 'stale ack',
+  ackRequired: 'ack required',
 } as const;

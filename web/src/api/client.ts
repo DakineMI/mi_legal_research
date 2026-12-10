@@ -14,6 +14,8 @@ export type ChatRequest = Schemas['ChatRequest'];
 export type ChatResponse = Schemas['ChatResponse'];
 export type Node = Schemas['Node'];
 export type NodePath = Schemas['NodePath'];
+export type Acknowledgement = Schemas['Acknowledgement'];
+export type AcknowledgementRequest = Schemas['AcknowledgementRequest'];
 
 export const CHAT_TIMEOUT_MS = 30_000;
 const DEFAULT_BASE_URL = '/api/v1';
@@ -30,6 +32,8 @@ export interface ApiClientOptions {
 
 export interface ApiClient {
   postChat(question: string, conversationId?: string): Promise<ChatResponse>;
+  getAcknowledgement(): Promise<Acknowledgement>;
+  putAcknowledgement(disclaimerVersion: string): Promise<Acknowledgement>;
   getNode(id: string): Promise<Node>;
   getNodePath(id: string): Promise<NodePath>;
 }
@@ -99,6 +103,19 @@ export function createApiClient(options: ApiClientOptions = {}): ApiClient {
       } finally {
         clearTimeout(timer);
       }
+    },
+
+    getAcknowledgement() {
+      return request<Acknowledgement>('/acknowledgement');
+    },
+
+    putAcknowledgement(disclaimerVersion) {
+      const body: AcknowledgementRequest = { disclaimer_version: disclaimerVersion };
+      return request<Acknowledgement>('/acknowledgement', {
+        method: 'PUT',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body),
+      });
     },
 
     getNode(id) {

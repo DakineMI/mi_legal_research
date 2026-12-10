@@ -81,6 +81,44 @@ describe('answered replies', () => {
     const panel = screen.getByRole('region', { name: 'Source section' });
     expect(within(panel).getByTestId('section-cite-key')).toHaveTextContent('MCL 750.316');
   });
+
+  it('shows source panel error with retry when GET /nodes/{id} fails', async () => {
+    let attempts = 0;
+    server.use(
+      ...createSpecHandlers({
+        getNode: ({ params }) => {
+          if (String(params.id) === 'mcl-750-316') {
+            attempts += 1;
+            if (attempts === 1) {
+              return HttpResponse.json(problemForOperation('getNode', 503), { status: 503 });
+            }
+          }
+          const node = fixtureNodes.find((candidate) => candidate.id === String(params.id));
+          return node
+            ? HttpResponse.json(node)
+            : HttpResponse.json(problemForOperation('getNode', 404), { status: 404 });
+        },
+      }),
+    );
+
+    const user = await ask(fixtureKeywords.answered);
+    const crumb = await within(document.getElementById('citation-1')!).findByRole('button', {
+      name: 'First-degree murder',
+    });
+    await user.click(crumb);
+
+    const panel = screen.getByRole('region', { name: 'Source section' });
+    const alert = await within(panel).findByTestId('source-error');
+    expect(alert).toHaveAttribute('role', 'alert');
+    expect(alert).toHaveTextContent('Could not load this source section.');
+    const retry = within(alert).getByRole('button', { name: 'Retry' });
+    expect(retry).toBeEnabled();
+    await user.click(retry);
+    await waitFor(() =>
+      expect(within(panel).getByTestId('section-cite-key')).toHaveTextContent('MCL 750.316'),
+    );
+    expect(attempts).toBe(2);
+  });
 });
 
 describe('contract violations', () => {
@@ -96,6 +134,21 @@ describe('contract violations', () => {
     expect(screen.queryByTestId('answer')).not.toBeInTheDocument();
     expect(screen.queryByTestId('answer-text')).not.toBeInTheDocument();
     expect(document.getElementById('citation-1')).not.toBeInTheDocument();
+  });
+
+  it('rejects a citation whose marker is missing from answer_text', async () => {
+    server.use(
+      ...createSpecHandlers({
+        postChat: () => HttpResponse.json({
+          ...groundedAnswer,
+          answer_text: 'First-degree murder is defined in MCL 750.316.',
+        }),
+      }),
+    );
+    await ask('citation missing marker');
+    const error = await screen.findByTestId('error');
+    expect(error).toHaveTextContent('Citation [1] has no marker in answer text');
+    expect(screen.queryByTestId('answer')).not.toBeInTheDocument();
   });
 });
 

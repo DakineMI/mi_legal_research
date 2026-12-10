@@ -1,12 +1,13 @@
 import '@testing-library/jest-dom/vitest';
 import { cleanup } from '@testing-library/react';
 import { afterAll, afterEach, beforeAll, beforeEach, expect } from 'vitest';
+import { resetAcknowledgementState } from '../api/fixtures/handlers';
 import { server } from '../api/fixtures/server';
 
 /**
  * Node 22 defines a `localStorage` getter that returns undefined without the
  * experimental webstorage flag. Vitest's jsdom global cannot replace it, so
- * install a small in-memory Storage so the acknowledgement gate is testable.
+ * install a small in-memory Storage to keep the environment stable.
  */
 function createMemoryStorage(): Storage {
   const items = new Map<string, string>();
@@ -42,6 +43,7 @@ beforeEach(() => {
   if (window.localStorage) {
     window.localStorage.clear();
   }
+  resetAcknowledgementState();
   consoleErrors = [];
   console.error = (...args: unknown[]) => {
     consoleErrors.push(args.map((value) => String(value)).join(' '));
@@ -52,6 +54,7 @@ afterEach(() => {
   console.error = originalConsoleError;
   cleanup();
   server.resetHandlers();
+  resetAcknowledgementState();
   expect(consoleErrors).toEqual([]);
 });
 

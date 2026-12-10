@@ -14,12 +14,18 @@ export function extractMarkers(answerText: string): number[] {
  * Refusals are normal outcomes and are returned unchanged.
  *
  * @throws {ContractViolationError} When the response omits the required
- *   disclaimer, has an unknown status, has no citations, or cites a marker
- *   that is missing from the answer text.
+ *   disclaimer or disclaimer_version, has an unknown status, has no citations,
+ *   or when citation markers and answer_text disagree in either direction.
  */
 export function validateChatResponse(response: ChatResponse): ChatResponse {
   if (typeof response.disclaimer !== 'string' || response.disclaimer.trim() === '') {
     throw new ContractViolationError('Chat response is missing its disclaimer');
+  }
+  if (
+    typeof (response as { disclaimer_version?: unknown }).disclaimer_version !== 'string' ||
+    (response as { disclaimer_version: string }).disclaimer_version.trim() === ''
+  ) {
+    throw new ContractViolationError('Chat response is missing its disclaimer_version');
   }
 
   if (response.status === 'refused') {
@@ -35,10 +41,16 @@ export function validateChatResponse(response: ChatResponse): ChatResponse {
   }
 
   const citedMarkers = new Set(response.citations.map((citation) => citation.marker));
-  const unmatched = extractMarkers(response.answer_text).filter((marker) => !citedMarkers.has(marker));
-
+  const markers = extractMarkers(response.answer_text);
+  const unmatched = markers.filter((marker) => !citedMarkers.has(marker));
   if (unmatched.length > 0) {
     throw new ContractViolationError(`Answer marker [${unmatched[0]}] has no citation`);
+  }
+
+  const markerSet = new Set(markers);
+  const missingMarker = response.citations.find((citation) => !markerSet.has(citation.marker));
+  if (missingMarker) {
+    throw new ContractViolationError(`Citation [${missingMarker.marker}] has no marker in answer text`);
   }
 
   return response;

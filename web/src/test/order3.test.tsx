@@ -37,6 +37,7 @@ describe('spec-derived mocks', () => {
     const ajv = new Ajv2020({ strict: false });
     addFormats(ajv);
 
+    const ack = { disclaimer: groundedAnswer.disclaimer, disclaimer_version: groundedAnswer.disclaimer_version, acknowledged: true, acknowledged_at: '2026-12-09T12:00:00Z' };
     const cases = [
       { operationId: 'postChat', status: 200, body: groundedAnswer },
       { operationId: 'postChat', status: 200, body: noCitedPathRefusal },
@@ -44,10 +45,17 @@ describe('spec-derived mocks', () => {
       { operationId: 'postChat', status: 200, body: missingMarkerResponse },
       { operationId: 'postChat', status: 400, body: problem(400) },
       { operationId: 'postChat', status: 404, body: problem(404) },
+      { operationId: 'postChat', status: 428, body: problemForOperation('postChat', 428) },
       { operationId: 'postChat', status: 429, body: problem(429) },
       { operationId: 'postChat', status: 500, body: problem(500) },
       { operationId: 'postChat', status: 503, body: problem(503) },
       { operationId: 'postChat', status: 504, body: problem(504) },
+      { operationId: 'getAcknowledgement', status: 200, body: ack },
+      { operationId: 'getAcknowledgement', status: 503, body: problemForOperation('getAcknowledgement', 503) },
+      { operationId: 'putAcknowledgement', status: 200, body: ack },
+      { operationId: 'putAcknowledgement', status: 400, body: problemForOperation('putAcknowledgement', 400) },
+      { operationId: 'putAcknowledgement', status: 409, body: problemForOperation('putAcknowledgement', 409) },
+      { operationId: 'putAcknowledgement', status: 503, body: problemForOperation('putAcknowledgement', 503) },
       { operationId: 'getNode', status: 200, body: fixtureNodes[2] },
       { operationId: 'getNode', status: 404, body: problemForOperation('getNode', 404) },
       { operationId: 'getNode', status: 503, body: problemForOperation('getNode', 503) },
@@ -110,6 +118,12 @@ describe('retryable failures', () => {
     const client: ApiClient = {
       postChat: async () => {
         throw new ChatTimeoutError(CHAT_TIMEOUT_MS);
+      },
+      getAcknowledgement: async () => {
+        throw new Error('unused');
+      },
+      putAcknowledgement: async () => {
+        throw new Error('unused');
       },
       getNode: async () => {
         throw new Error('unused');

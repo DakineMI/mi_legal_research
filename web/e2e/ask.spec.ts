@@ -11,9 +11,16 @@ test('empty state explains cited answers and offers keyboard-accessible examples
 
   const examples = empty.getByRole('button');
   await expect(examples).toHaveCount(3);
-  await examples.first().click();
-  await expect(page.getByLabel('Question', { exact: true })).toHaveValue('What is first-degree murder in Michigan?');
-  await expect(page.getByLabel('Question', { exact: true })).toBeFocused();
+
+  // Use keyboard (Tab + Enter) rather than click.
+  const input = page.getByLabel('Question', { exact: true });
+  await input.focus();
+  await page.keyboard.press('Tab'); // Ask button
+  await page.keyboard.press('Tab'); // first example
+  await expect(examples.first()).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(input).toHaveValue('What is first-degree murder in Michigan?');
+  await expect(input).toBeFocused();
 
   await expectNoSeriousAxeViolations(page);
 });

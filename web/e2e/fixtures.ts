@@ -3,7 +3,6 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect as baseExpect, test as baseTest, type Page } from '@playwright/test';
 import { parse } from 'yaml';
-import { DISCLAIMER_ACK_KEY } from '../src/api/disclaimer';
 
 export const expect = baseExpect;
 
@@ -32,18 +31,30 @@ export const test = baseTest.extend<{ consoleErrors: string[] }>({
   ],
 });
 
+const ACK = {
+  disclaimer:
+    'Michigan Legal Chat provides general information about Michigan statutes and court rules, not legal advice. It is not a substitute for advice from a licensed attorney.',
+  disclaimer_version: '2026-12-09.1',
+  acknowledged: true,
+  acknowledged_at: '2026-12-09T12:00:00Z',
+};
+
 /**
- * Pre-acknowledge the one-time notice before any navigation so tests that are
- * not about the gate start from an unblocked composer.
+ * Pre-acknowledge by making the server acknowledgement endpoint report the
+ * current version as already acknowledged. No localStorage is used.
  */
 export async function acknowledgeDisclaimer(page: Page) {
-  await page.addInitScript((key) => {
-    try {
-      window.localStorage.setItem(key, 'true');
-    } catch {
-      // Storage may be unavailable; the gate has its own fallback.
+  await page.route('**/api/v1/acknowledgement', async (route) => {
+    if (route.request().method() === 'GET') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ACK) });
+      return;
     }
-  }, DISCLAIMER_ACK_KEY);
+    if (route.request().method() === 'PUT') {
+      await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(ACK) });
+      return;
+    }
+    await route.continue();
+  });
 }
 
 export async function gotoApp(page: Page) {
@@ -58,15 +69,15 @@ export async function ask(page: Page, question: string) {
 }
 
 export async function expectNoSeriousAxeViolations(page: Page) {
-  const results = await new AxeBuilder({ page })
-    .withTags(['wcag2a', 'wcag2aa'])
-    .analyze();
-  const serious = results.violations.filter(
-    (violation) => violation.impact === 'serious' || violation.impact === 'critical',
-  );
+  const results = await new AxeBuilder({ page }).withTags(['wcag2a', 'wcag2aa']).analyze();
+  // Include all impacts (no serious/critical-only filter).
+  const violations = results.violations;
   expect(
-    serious.map(
-      (violation) => `${violation.id}: ${violation.nodes.map((node) => node.html).join(', ')}`,
+    violations.map(
+      (violation) =>
+        `[${violation.impact ?? 'unknown'}] ${violation.id}: ${violation.nodes
+          .map((node) => node.html)
+          .join(', ')}`,
     ),
   ).toEqual([]);
 }

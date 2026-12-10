@@ -24,3 +24,35 @@ test('clicking a marker, heading, or crumb opens the fetched source section', as
 
   await expectNoSeriousAxeViolations(page);
 });
+
+test('source panel shows error and retries when a node fetch fails', async ({ page }) => {
+  let attempts = 0;
+  await page.route('**/api/v1/nodes/mcl-750-316', async (route) => {
+    attempts += 1;
+    if (attempts === 1) {
+      await route.fulfill({
+        status: 503,
+        contentType: 'application/problem+json',
+        body: JSON.stringify({
+          type: 'about:blank',
+          title: 'Store unavailable',
+          status: 503,
+          detail: 'The legal graph store is not available.',
+          code: 'store_unavailable',
+        }),
+      });
+      return;
+    }
+    await route.continue();
+  });
+
+  await ask(page, 'What is first-degree murder in Michigan?');
+  await page.locator('#citation-1').getByRole('button', { name: 'First-degree murder' }).click();
+  const panel = page.getByRole('region', { name: 'Source section' });
+  const alert = panel.getByTestId('source-error');
+  await expect(alert).toBeVisible();
+  await expect(alert).toContainText('Could not load this source section.');
+  await alert.getByRole('button', { name: 'Retry' }).click();
+  await expect(panel.getByTestId('section-cite-key')).toHaveText('MCL 750.316');
+  expect(attempts).toBe(2);
+});

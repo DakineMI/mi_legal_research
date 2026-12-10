@@ -20,6 +20,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/acknowledgement": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description Current disclaimer text and version, and whether this user has acknowledged that version. */
+        get: operations["getAcknowledgement"];
+        /** @description Records that this user acknowledged the given disclaimer version. Idempotent: repeating it returns 200 with the original acknowledged_at. A version that is not current returns 409 disclaimer_version_stale; the client re-reads GET /acknowledgement and shows the new text. */
+        put: operations["putAcknowledgement"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/nodes/{id}": {
         parameters: {
             query?: never;
@@ -88,6 +106,19 @@ export interface components {
         };
         /** @description Not-legal-advice notice. Required on every answered and refused response; text comes from one server constant (PO approves wording). Never repeated inside answer_text or message; clients render it from this field on every response. */
         Disclaimer: string;
+        /** @description Opaque version id of the server disclaimer constant (for example 2026-12-09.1). Changes whenever the wording changes; PO approves each version. */
+        DisclaimerVersion: string;
+        Acknowledgement: {
+            disclaimer: components["schemas"]["Disclaimer"];
+            disclaimer_version: components["schemas"]["DisclaimerVersion"];
+            /** @description True only for the current version. */
+            acknowledged: boolean;
+            /** Format: date-time */
+            acknowledged_at: string | null;
+        };
+        AcknowledgementRequest: {
+            disclaimer_version: components["schemas"]["DisclaimerVersion"];
+        };
         Citation: {
             marker: number;
             node_id: string;
@@ -108,6 +139,7 @@ export interface components {
             answer_text: string;
             citations: components["schemas"]["Citation"][];
             disclaimer: components["schemas"]["Disclaimer"];
+            disclaimer_version: components["schemas"]["DisclaimerVersion"];
         };
         RefusedResponse: {
             /**
@@ -124,6 +156,7 @@ export interface components {
             message: string;
             citations: unknown[];
             disclaimer: components["schemas"]["Disclaimer"];
+            disclaimer_version: components["schemas"]["DisclaimerVersion"];
         };
         ChatResponse: components["schemas"]["AnsweredResponse"] | components["schemas"]["RefusedResponse"];
         Problem: {
@@ -133,7 +166,7 @@ export interface components {
             status: number;
             detail?: string;
             /** @enum {string} */
-            code: "validation_error" | "not_found" | "rate_limited" | "internal_error" | "store_unavailable" | "answer_timeout";
+            code: "validation_error" | "not_found" | "rate_limited" | "internal_error" | "store_unavailable" | "answer_timeout" | "acknowledgement_required" | "disclaimer_version_stale";
         };
     };
     responses: {
@@ -178,10 +211,67 @@ export interface operations {
             };
             400: components["responses"]["Problem"];
             404: components["responses"]["Problem"];
+            /** @description acknowledgement_required. The current disclaimer version has not been acknowledged; nothing is stored or sent to the answerer. */
+            428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
             429: components["responses"]["Problem"];
             500: components["responses"]["Problem"];
             503: components["responses"]["Problem"];
             504: components["responses"]["Problem"];
+        };
+    };
+    getAcknowledgement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Acknowledgement state for the current disclaimer version. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Acknowledgement"];
+                };
+            };
+            503: components["responses"]["Problem"];
+        };
+    };
+    putAcknowledgement: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AcknowledgementRequest"];
+            };
+        };
+        responses: {
+            /** @description Acknowledged. */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Acknowledgement"];
+                };
+            };
+            400: components["responses"]["Problem"];
+            409: components["responses"]["Problem"];
+            503: components["responses"]["Problem"];
         };
     };
     getNode: {

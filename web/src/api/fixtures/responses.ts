@@ -6,6 +6,7 @@ import { spec, specOperations } from './spec';
 
 type AnsweredResponse = components['schemas']['AnsweredResponse'];
 type RefusedResponse = components['schemas']['RefusedResponse'];
+type Acknowledgement = components['schemas']['Acknowledgement'];
 
 const conversationId = '11111111-1111-4111-8111-111111111111';
 const messageId = '22222222-2222-4222-8222-222222222222';
@@ -16,12 +17,15 @@ const messageId = '22222222-2222-4222-8222-222222222222';
  * the contract.
  */
 export const CHAT_DISCLAIMER = DISCLAIMER_NOTICE;
+export const CHAT_DISCLAIMER_VERSION = '2026-12-09.1';
 
-export type ProblemStatus = 400 | 404 | 429 | 500 | 503 | 504;
+export type ProblemStatus = 400 | 404 | 409 | 428 | 429 | 500 | 503 | 504;
 
 const problemCodes: Record<ProblemStatus, Problem['code']> = {
   400: 'validation_error',
   404: 'not_found',
+  409: 'disclaimer_version_stale',
+  428: 'acknowledgement_required',
   429: 'rate_limited',
   500: 'internal_error',
   503: 'store_unavailable',
@@ -31,6 +35,8 @@ const problemCodes: Record<ProblemStatus, Problem['code']> = {
 const problemTitles: Record<ProblemStatus, string> = {
   400: 'Invalid request',
   404: 'Node not found',
+  409: 'Disclaimer version stale',
+  428: 'Acknowledgement required',
   429: 'Rate limited',
   500: 'Internal server error',
   503: 'Store unavailable',
@@ -40,6 +46,8 @@ const problemTitles: Record<ProblemStatus, string> = {
 const problemDetails: Record<ProblemStatus, string> = {
   400: 'Question must be between 1 and 2000 characters.',
   404: 'No node exists with that identifier.',
+  409: 'The disclaimer version is not current. Re-read the acknowledgement and try again.',
+  428: 'The current disclaimer version must be acknowledged before asking a question.',
   429: 'Internal rate-limit detail that must not leak into the UI.',
   500: 'The chat service failed unexpectedly.',
   503: 'The legal graph store is not available.',
@@ -91,6 +99,7 @@ export const groundedAnswer: AnsweredResponse = {
     },
   ],
   disclaimer: CHAT_DISCLAIMER,
+  disclaimer_version: CHAT_DISCLAIMER_VERSION,
 };
 
 export const noCitedPathRefusal: RefusedResponse = {
@@ -101,6 +110,7 @@ export const noCitedPathRefusal: RefusedResponse = {
   message: 'I could not find a cited path for that question in the ingested laws.',
   citations: [],
   disclaimer: CHAT_DISCLAIMER,
+  disclaimer_version: CHAT_DISCLAIMER_VERSION,
 };
 
 export const outOfScopeRefusal: RefusedResponse = {
@@ -111,6 +121,7 @@ export const outOfScopeRefusal: RefusedResponse = {
   message: 'That question is outside the Michigan statutes and court rules in this corpus.',
   citations: [],
   disclaimer: CHAT_DISCLAIMER,
+  disclaimer_version: CHAT_DISCLAIMER_VERSION,
 };
 
 export const emptyCitationsResponse = { ...groundedAnswer, citations: [] };
@@ -118,6 +129,12 @@ export const emptyCitationsResponse = { ...groundedAnswer, citations: [] };
 export const missingMarkerResponse: AnsweredResponse = {
   ...groundedAnswer,
   answer_text: 'First-degree murder is defined in MCL 750.316 [7].',
+};
+
+/** Citation exists but its marker never appears in answer_text. */
+export const missingMarkerInTextResponse: AnsweredResponse = {
+  ...groundedAnswer,
+  answer_text: 'First-degree murder is defined in MCL 750.316.',
 };
 
 /**
@@ -131,4 +148,28 @@ export const missingDisclaimerResponse = {
   message_id: groundedAnswer.message_id,
   answer_text: groundedAnswer.answer_text,
   citations: groundedAnswer.citations,
+  disclaimer_version: CHAT_DISCLAIMER_VERSION,
 } as unknown as AnsweredResponse;
+
+/** Deliberately omits disclaimer_version to exercise the contract error state. */
+export const missingDisclaimerVersionResponse = {
+  status: 'answered',
+  conversation_id: groundedAnswer.conversation_id,
+  message_id: groundedAnswer.message_id,
+  answer_text: groundedAnswer.answer_text,
+  citations: groundedAnswer.citations,
+  disclaimer: CHAT_DISCLAIMER,
+} as unknown as AnsweredResponse;
+
+export function acknowledgementState(
+  acknowledged: boolean,
+  version = CHAT_DISCLAIMER_VERSION,
+  disclaimer = CHAT_DISCLAIMER,
+): Acknowledgement {
+  return {
+    disclaimer,
+    disclaimer_version: version,
+    acknowledged,
+    acknowledged_at: acknowledged ? '2026-12-09T12:00:00Z' : null,
+  };
+}

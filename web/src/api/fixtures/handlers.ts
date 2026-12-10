@@ -4,9 +4,14 @@ import type { ChatRequest } from '../client';
 import { findNode, pathForNode } from './data';
 import { fixtureKeywords } from './keywords';
 import {
+  CHAT_DISCLAIMER,
+  CHAT_DISCLAIMER_VERSION,
+  acknowledgementState,
   emptyCitationsResponse,
   groundedAnswer,
   missingDisclaimerResponse,
+  missingDisclaimerVersionResponse,
+  missingMarkerInTextResponse,
   missingMarkerResponse,
   noCitedPathRefusal,
   outOfScopeRefusal,
@@ -21,8 +26,68 @@ import {
 } from './spec';
 
 type NodePath = components['schemas']['NodePath'];
+type AcknowledgementRequest = components['schemas']['AcknowledgementRequest'];
 
 export { fixtureKeywords };
+
+interface AckState {
+  disclaimer: string;
+  version: string;
+  acknowledged: boolean;
+  acknowledgedAt: string | null;
+}
+
+function initialAckState(): AckState {
+  return {
+    disclaimer: CHAT_DISCLAIMER,
+    version: CHAT_DISCLAIMER_VERSION,
+    acknowledged: false,
+    acknowledgedAt: null,
+  };
+}
+
+let ackState: AckState = initialAckState();
+
+export function resetAcknowledgementState(): void {
+  ackState = initialAckState();
+}
+
+export function setAcknowledgementState(next: Partial<AckState>): void {
+  ackState = { ...ackState, ...next };
+}
+
+export function getAcknowledgementState(): AckState {
+  return { ...ackState };
+}
+
+/** Simulate a server-side wording/version bump that invalidates old acks. */
+export function bumpDisclaimerVersion(version: string, disclaimer = CHAT_DISCLAIMER): void {
+  ackState = {
+    disclaimer,
+    version,
+    acknowledged: false,
+    acknowledgedAt: null,
+  };
+}
+
+const getAcknowledgement: FixtureResolver = () =>
+  HttpResponse.json(
+    acknowledgementState(ackState.acknowledged, ackState.version, ackState.disclaimer),
+  );
+
+const putAcknowledgement: FixtureResolver = async ({ request }) => {
+  const body = (await request.json()) as AcknowledgementRequest;
+  if (body.disclaimer_version !== ackState.version) {
+    return HttpResponse.json(problemForOperation('putAcknowledgement', 409), { status: 409 });
+  }
+  if (!ackState.acknowledged) {
+    ackState.acknowledged = true;
+    ackState.acknowledgedAt = '2026-12-09T12:00:00Z';
+  }
+  return HttpResponse.json(
+    acknowledgementState(true, ackState.version, ackState.disclaimer),
+  );
+};
 
 const postChat: FixtureResolver = async ({ request }) => {
   const body = (await request.json()) as ChatRequest;
@@ -37,11 +102,17 @@ const postChat: FixtureResolver = async ({ request }) => {
   if (question.includes(fixtureKeywords.answerTimeout)) {
     return HttpResponse.json(problem(504), { status: 504 });
   }
+  if (question.includes(fixtureKeywords.ackRequired) || !ackState.acknowledged) {
+    return HttpResponse.json(problemForOperation('postChat', 428), { status: 428 });
+  }
   if (question.includes(fixtureKeywords.emptyCitations)) {
     return HttpResponse.json(emptyCitationsResponse);
   }
   if (question.includes(fixtureKeywords.missingMarker)) {
     return HttpResponse.json(missingMarkerResponse);
+  }
+  if (question.includes(fixtureKeywords.missingDisclaimerVersion)) {
+    return HttpResponse.json(missingDisclaimerVersionResponse);
   }
   if (question.includes(fixtureKeywords.missingDisclaimer)) {
     return HttpResponse.json(missingDisclaimerResponse);
@@ -73,6 +144,11 @@ const postChat: FixtureResolver = async ({ request }) => {
       message: '⟦ Verbatim: 117% ✳ — no rewrite! ⟧',
     });
   }
+  if (question.includes(fixtureKeywords.ackStale)) {
+    // Used by e2e/unit scenarios: server bumped version mid-session.
+    bumpDisclaimerVersion('2026-12-10.1', 'Updated notice: consult a licensed Michigan attorney.');
+    return HttpResponse.json(problemForOperation('postChat', 428), { status: 428 });
+  }
   return HttpResponse.json(groundedAnswer);
 };
 
@@ -95,6 +171,8 @@ const getNodePath: FixtureResolver = ({ params }) => {
 
 const operationResolvers: Record<string, FixtureResolver> = {
   postChat,
+  getAcknowledgement,
+  putAcknowledgement,
   getNode,
   getNodePath,
 };
@@ -116,6 +194,9 @@ export function createSpecHandlers(
     if (operation.method === 'post') {
       return http.post(operation.handlerPath, wrapped);
     }
+    if (operation.method === 'put') {
+      return http.put(operation.handlerPath, wrapped);
+    }
     throw new Error(`Unsupported spec method: ${operation.method}`);
   });
 }
@@ -128,3 +209,5 @@ export const specHandlers = specOperations.map((operation, index) => ({
   method: operation.method,
   handler: handlers[index],
 }));
+
+export { missingMarkerInTextResponse };

@@ -10,9 +10,11 @@ import {
 export function ErrorMessage({
   failure,
   onRetry,
+  retryDisabled = false,
 }: {
   failure: ChatFailure;
   onRetry?: () => void;
+  retryDisabled?: boolean;
 }) {
   let title = 'Conversation error';
   let message = 'The request could not be completed.';
@@ -51,8 +53,8 @@ export function ErrorMessage({
       <h3>{title}</h3>
       <p data-testid="error-message">{message}</p>
       {isRetryableFailure(failure) && onRetry ? (
-        <button type="button" className="retry" onClick={onRetry}>
-          Retry
+        <button type="button" className="retry" onClick={onRetry} disabled={retryDisabled}>
+          {retryDisabled ? 'Retrying…' : 'Retry'}
         </button>
       ) : null}
     </div>
