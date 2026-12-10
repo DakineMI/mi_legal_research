@@ -14,4 +14,5 @@ export const fixtureKeywords = {
   slowAnswer: 'slow answer',
   emptyCitations: 'empty citations',
   missingMarker: 'missing marker',
+  missingDisclaimer: 'missing disclaimer',
 } as const;

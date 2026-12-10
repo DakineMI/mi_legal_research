@@ -1,3 +1,4 @@
+import { DISCLAIMER_NOTICE } from '../disclaimer';
 import type { components } from '../generated/openapi';
 import type { Problem } from '../errors';
 import { pathForNode } from './data';
@@ -8,6 +9,13 @@ type RefusedResponse = components['schemas']['RefusedResponse'];
 
 const conversationId = '11111111-1111-4111-8111-111111111111';
 const messageId = '22222222-2222-4222-8222-222222222222';
+
+/**
+ * Stand-in for the server's disclaimer constant. Production text is supplied
+ * by the chat API; fixtures reuse the client notice so rendered output matches
+ * the contract.
+ */
+export const CHAT_DISCLAIMER = DISCLAIMER_NOTICE;
 
 export type ProblemStatus = 400 | 404 | 429 | 500 | 503 | 504;
 
@@ -82,6 +90,7 @@ export const groundedAnswer: AnsweredResponse = {
       path: pathForNode('mcr-2-116'),
     },
   ],
+  disclaimer: CHAT_DISCLAIMER,
 };
 
 export const noCitedPathRefusal: RefusedResponse = {
@@ -91,6 +100,7 @@ export const noCitedPathRefusal: RefusedResponse = {
   reason: 'no_cited_path',
   message: 'I could not find a cited path for that question in the ingested laws.',
   citations: [],
+  disclaimer: CHAT_DISCLAIMER,
 };
 
 export const outOfScopeRefusal: RefusedResponse = {
@@ -100,6 +110,7 @@ export const outOfScopeRefusal: RefusedResponse = {
   reason: 'out_of_scope',
   message: 'That question is outside the Michigan statutes and court rules in this corpus.',
   citations: [],
+  disclaimer: CHAT_DISCLAIMER,
 };
 
 export const emptyCitationsResponse = { ...groundedAnswer, citations: [] };
@@ -108,3 +119,16 @@ export const missingMarkerResponse: AnsweredResponse = {
   ...groundedAnswer,
   answer_text: 'First-degree murder is defined in MCL 750.316 [7].',
 };
+
+/**
+ * Deliberately omits the required disclaimer to exercise the contract
+ * violation error state. The cast is required because the schema marks the
+ * field as required.
+ */
+export const missingDisclaimerResponse = {
+  status: 'answered',
+  conversation_id: groundedAnswer.conversation_id,
+  message_id: groundedAnswer.message_id,
+  answer_text: groundedAnswer.answer_text,
+  citations: groundedAnswer.citations,
+} as unknown as AnsweredResponse;

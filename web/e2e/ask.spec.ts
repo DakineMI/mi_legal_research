@@ -1,8 +1,8 @@
 import { fixtureKeywords } from '../src/api/fixtures/keywords';
-import { expect, expectNoSeriousAxeViolations, test } from './fixtures';
+import { expect, expectNoSeriousAxeViolations, gotoApp, test } from './fixtures';
 
 test('empty state explains cited answers and offers keyboard-accessible examples', async ({ page }) => {
-  await page.goto('/');
+  await gotoApp(page);
 
   const empty = page.getByTestId('empty-state');
   await expect(empty.getByRole('heading')).toHaveText('Start with a cited question');
@@ -26,7 +26,7 @@ test('submit sends exactly {question} and shows the pending state', async ({ pag
     }
   });
 
-  await page.goto('/');
+  await gotoApp(page);
   await page.getByLabel('Question', { exact: true }).fill(fixtureKeywords.slowAnswer);
   await page.getByRole('button', { name: 'Ask' }).click();
 

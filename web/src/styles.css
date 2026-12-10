@@ -27,6 +27,47 @@ h1 {
   font-size: 1.15rem;
 }
 
+.notice-banner {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #8a6d1f;
+  border-left: 4px solid #8a6d1f;
+  border-radius: 4px;
+  background: #fdf7e3;
+  color: #3f3310;
+}
+
+.notice-banner p {
+  margin: 0;
+}
+
+.ack-gate {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #d5d5db;
+  border-radius: 6px;
+  background: white;
+}
+
+.ack-gate h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.ack-gate p {
+  margin: 0 0 0.75rem;
+}
+
+.ack-gate button {
+  padding: 0.5rem 0.85rem;
+  font: inherit;
+  border: 1px solid #174a7e;
+  border-radius: 4px;
+  background: #174a7e;
+  color: white;
+  cursor: pointer;
+}
+
 .examples {
   display: flex;
   flex-wrap: wrap;
@@ -57,6 +98,11 @@ h1 {
   border-radius: 4px;
 }
 
+.composer input:disabled {
+  background: #f0f0f2;
+  color: #4a4a4a;
+}
+
 .composer button {
   justify-self: start;
   padding: 0.6rem 1.2rem;
@@ -68,9 +114,10 @@ h1 {
   cursor: pointer;
 }
 
-.composer button:disabled {
+.composer button:disabled,
+.examples button:disabled {
   opacity: 0.6;
-  cursor: wait;
+  cursor: not-allowed;
 }
 
 .conversation {
@@ -216,6 +263,16 @@ h1 {
 .error h3 {
   margin-top: 0;
   font-size: 1rem;
+}
+
+.disclaimer {
+  margin: 1rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #8a6d1f;
+  border-radius: 4px;
+  background: #fdf7e3;
+  color: #3f3310;
+  font-size: 0.9rem;
 }
 
 :focus-visible {

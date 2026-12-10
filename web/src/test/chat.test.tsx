@@ -1,8 +1,7 @@
-import { render, screen, waitFor, within } from '@testing-library/react';
-import userEvent, { type UserEvent } from '@testing-library/user-event';
+import { screen, waitFor, within } from '@testing-library/react';
+import type { UserEvent } from '@testing-library/user-event';
 import { HttpResponse } from 'msw';
 import { describe, expect, it, vi } from 'vitest';
-import App from '../App';
 import { CHAT_TIMEOUT_MS, createApiClient } from '../api/client';
 import { fixtureNodes } from '../api/fixtures/data';
 import { createSpecHandlers, fixtureKeywords } from '../api/fixtures/handlers';
@@ -14,14 +13,7 @@ import {
 } from '../api/fixtures/responses';
 import { server } from '../api/fixtures/server';
 import { ChatTimeoutError } from '../api/errors';
-
-async function ask(question: string): Promise<UserEvent> {
-  const user = userEvent.setup();
-  render(<App />);
-  await user.type(screen.getByLabelText('Question'), question);
-  await user.click(screen.getByRole('button', { name: /^ask$/i }));
-  return user;
-}
+import { ask } from './fixtures';
 
 async function tabTo(testId: string, user: UserEvent): Promise<boolean> {
   for (let attempt = 0; attempt < 8; attempt += 1) {
@@ -95,6 +87,7 @@ describe('contract violations', () => {
   it.each([
     [fixtureKeywords.emptyCitations, 'Answered response has no citations'],
     [fixtureKeywords.missingMarker, 'Answer marker [7] has no citation'],
+    [fixtureKeywords.missingDisclaimer, 'Chat response is missing its disclaimer'],
   ])('treats %s as an error, never an answer', async (question, expectedMessage) => {
     await ask(question);
 
@@ -205,4 +198,5 @@ describe('accessibility', () => {
 it('uses the grounded fixture answer text', () => {
   expect(groundedAnswer.answer_text).toContain('[1]');
   expect(groundedAnswer.citations.map((citation) => citation.marker)).toEqual([1, 2]);
+  expect(groundedAnswer.disclaimer.length).toBeGreaterThan(0);
 });

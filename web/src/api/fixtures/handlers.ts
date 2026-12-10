@@ -6,6 +6,7 @@ import { fixtureKeywords } from './keywords';
 import {
   emptyCitationsResponse,
   groundedAnswer,
+  missingDisclaimerResponse,
   missingMarkerResponse,
   noCitedPathRefusal,
   outOfScopeRefusal,
@@ -41,6 +42,9 @@ const postChat: FixtureResolver = async ({ request }) => {
   }
   if (question.includes(fixtureKeywords.missingMarker)) {
     return HttpResponse.json(missingMarkerResponse);
+  }
+  if (question.includes(fixtureKeywords.missingDisclaimer)) {
+    return HttpResponse.json(missingDisclaimerResponse);
   }
   if (question.includes(fixtureKeywords.validation)) {
     return HttpResponse.json(problem(400), { status: 400 });

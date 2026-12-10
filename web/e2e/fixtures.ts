@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect as baseExpect, test as baseTest, type Page } from '@playwright/test';
 import { parse } from 'yaml';
+import { DISCLAIMER_ACK_KEY } from '../src/api/disclaimer';
 
 export const expect = baseExpect;
 
@@ -31,8 +32,27 @@ export const test = baseTest.extend<{ consoleErrors: string[] }>({
   ],
 });
 
-export async function ask(page: Page, question: string) {
+/**
+ * Pre-acknowledge the one-time notice before any navigation so tests that are
+ * not about the gate start from an unblocked composer.
+ */
+export async function acknowledgeDisclaimer(page: Page) {
+  await page.addInitScript((key) => {
+    try {
+      window.localStorage.setItem(key, 'true');
+    } catch {
+      // Storage may be unavailable; the gate has its own fallback.
+    }
+  }, DISCLAIMER_ACK_KEY);
+}
+
+export async function gotoApp(page: Page) {
+  await acknowledgeDisclaimer(page);
   await page.goto('/');
+}
+
+export async function ask(page: Page, question: string) {
+  await gotoApp(page);
   await page.getByLabel('Question', { exact: true }).fill(question);
   await page.getByRole('button', { name: 'Ask' }).click();
 }

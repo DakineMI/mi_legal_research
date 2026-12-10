@@ -12,8 +12,16 @@ export function extractMarkers(answerText: string): number[] {
 /**
  * A 200 response is still an error state when it breaks the published contract.
  * Refusals are normal outcomes and are returned unchanged.
+ *
+ * @throws {ContractViolationError} When the response omits the required
+ *   disclaimer, has an unknown status, has no citations, or cites a marker
+ *   that is missing from the answer text.
  */
 export function validateChatResponse(response: ChatResponse): ChatResponse {
+  if (typeof response.disclaimer !== 'string' || response.disclaimer.trim() === '') {
+    throw new ContractViolationError('Chat response is missing its disclaimer');
+  }
+
   if (response.status === 'refused') {
     return response;
   }

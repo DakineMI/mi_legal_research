@@ -80,6 +80,9 @@ export function AnswerMessage({ answer }: { answer: AnsweredResponse }) {
         ))}
       </ol>
       <SourceSection node={selectedNode} loading={selectedId !== null && !selectedNode} />
+      <p className="disclaimer" role="note" data-testid="disclaimer">
+        {answer.disclaimer}
+      </p>
     </div>
   );
 }

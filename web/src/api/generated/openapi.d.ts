@@ -86,6 +86,8 @@ export interface components {
             /** Format: uuid */
             conversation_id?: string;
         };
+        /** @description Not-legal-advice notice. Required on every answered and refused response; text comes from one server constant (PO approves wording). Never repeated inside answer_text or message; clients render it from this field on every response. */
+        Disclaimer: string;
         Citation: {
             marker: number;
             node_id: string;
@@ -105,6 +107,7 @@ export interface components {
             /** @description Contains inline markers [1], [2]; each maps 1:1 to a citation. */
             answer_text: string;
             citations: components["schemas"]["Citation"][];
+            disclaimer: components["schemas"]["Disclaimer"];
         };
         RefusedResponse: {
             /**
@@ -120,6 +123,7 @@ export interface components {
             reason: "no_cited_path" | "out_of_scope";
             message: string;
             citations: unknown[];
+            disclaimer: components["schemas"]["Disclaimer"];
         };
         ChatResponse: components["schemas"]["AnsweredResponse"] | components["schemas"]["RefusedResponse"];
         Problem: {

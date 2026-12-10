@@ -1,6 +1,11 @@
-import { useRef, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import type { ApiClient, ChatResponse } from './api/client';
 import { ApiProvider, useApi } from './api/context';
+import {
+  DISCLAIMER_NOTICE,
+  readDisclaimerAcknowledgement,
+  storeDisclaimerAcknowledgement,
+} from './api/disclaimer';
 import { isChatFailure, NetworkError, UnexpectedChatError, type ChatFailure } from './api/errors';
 import { AnswerMessage } from './components/AnswerMessage';
 import { ErrorMessage } from './components/ErrorMessage';
@@ -39,9 +44,24 @@ function ChatScreen() {
   const api = useApi();
   const [question, setQuestion] = useState('');
   const [pending, setPending] = useState(false);
+  const [acknowledged, setAcknowledged] = useState(readDisclaimerAcknowledgement);
   const [turns, setTurns] = useState<Turn[]>([]);
   const nextId = useRef(1);
   const inputRef = useRef<HTMLInputElement>(null);
+  const focusInputAfterAck = useRef(false);
+
+  useEffect(() => {
+    if (acknowledged && focusInputAfterAck.current) {
+      focusInputAfterAck.current = false;
+      inputRef.current?.focus();
+    }
+  }, [acknowledged]);
+
+  function acknowledgeNotice() {
+    storeDisclaimerAcknowledgement();
+    focusInputAfterAck.current = true;
+    setAcknowledged(true);
+  }
 
   async function send(asked: string, id: number) {
     setPending(true);
@@ -83,6 +103,25 @@ function ChatScreen() {
       <h1>Michigan Legal Chat</h1>
       <p className="intro">Ask a question about the ingested Michigan statutes and court rules.</p>
 
+      <section
+        className="notice-banner"
+        role="region"
+        aria-label="Legal information notice"
+        data-testid="disclaimer-banner"
+      >
+        <p>{DISCLAIMER_NOTICE}</p>
+      </section>
+
+      {acknowledged ? null : (
+        <section className="ack-gate" aria-labelledby="ack-heading" data-testid="ack-gate">
+          <h2 id="ack-heading">Before you ask</h2>
+          <p>Please read and acknowledge the notice above before asking a question.</p>
+          <button type="button" onClick={acknowledgeNotice}>
+            I understand
+          </button>
+        </section>
+      )}
+
       <form className="composer" onSubmit={handleSubmit}>
         <label htmlFor="question">Question</label>
         <input
@@ -93,10 +132,11 @@ function ChatScreen() {
           required
           maxLength={2000}
           value={question}
+          disabled={!acknowledged}
           onChange={(event) => setQuestion(event.target.value)}
           placeholder="e.g. What is first-degree murder in Michigan?"
         />
-        <button type="submit" disabled={pending}>
+        <button type="submit" disabled={!acknowledged || pending}>
           {pending ? 'Asking…' : 'Ask'}
         </button>
       </form>
@@ -118,7 +158,12 @@ function ChatScreen() {
             </p>
             <div className="examples" aria-label="Example questions">
               {examples.map((example) => (
-                <button key={example} type="button" onClick={() => fillExample(example)}>
+                <button
+                  key={example}
+                  type="button"
+                  disabled={!acknowledged}
+                  onClick={() => fillExample(example)}
+                >
                   {example}
                 </button>
               ))}

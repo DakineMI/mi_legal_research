@@ -1,10 +1,9 @@
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import Ajv2020 from 'ajv/dist/2020.js';
 import addFormats from 'ajv-formats';
 import { HttpResponse } from 'msw';
 import { describe, expect, it } from 'vitest';
-import App from '../App';
 import { CHAT_TIMEOUT_MS, type ApiClient } from '../api/client';
 import { ChatTimeoutError } from '../api/errors';
 import { createSpecHandlers, specHandlers } from '../api/fixtures/handlers';
@@ -21,14 +20,7 @@ import {
 } from '../api/fixtures/responses';
 import { server } from '../api/fixtures/server';
 import { responseSchema, specOperations } from '../api/fixtures/spec';
-
-async function ask(question: string) {
-  const user = userEvent.setup();
-  render(<App />);
-  await user.type(screen.getByLabelText('Question'), question);
-  await user.click(screen.getByRole('button', { name: /^ask$/i }));
-  return user;
-}
+import { ask, renderApp } from './fixtures';
 
 describe('spec-derived mocks', () => {
   it('registers one handler for every operation in the OpenAPI spec', () => {
@@ -127,7 +119,7 @@ describe('retryable failures', () => {
       },
     };
     const user = userEvent.setup();
-    render(<App client={client} />);
+    renderApp(client);
     await user.type(screen.getByLabelText('Question'), 'timeout question');
     await user.click(screen.getByRole('button', { name: /^ask$/i }));
 
@@ -152,7 +144,7 @@ describe('retryable failures', () => {
 describe('release-ready states', () => {
   it('shows an explained empty state with three example buttons that fill the input', async () => {
     const user = userEvent.setup();
-    render(<App />);
+    renderApp();
 
     const empty = screen.getByTestId('empty-state');
     expect(within(empty).getByRole('heading')).toHaveTextContent('Start with a cited question');
