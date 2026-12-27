@@ -1,0 +1,281 @@
+:root {
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  color: #1b1b1b;
+  background: #f7f7f8;
+  line-height: 1.5;
+}
+
+body {
+  margin: 0;
+}
+
+.app {
+  max-width: 48rem;
+  margin: 0 auto;
+  padding: 2rem 1rem 4rem;
+}
+
+h1 {
+  font-size: 1.75rem;
+}
+
+.intro {
+  color: #444;
+}
+
+.empty h2 {
+  font-size: 1.15rem;
+}
+
+.notice-banner {
+  margin: 1rem 0 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #8a6d1f;
+  border-left: 4px solid #8a6d1f;
+  border-radius: 4px;
+  background: #fdf7e3;
+  color: #3f3310;
+}
+
+.notice-banner p {
+  margin: 0;
+}
+
+.ack-gate {
+  margin: 1rem 0;
+  padding: 0.75rem 1rem;
+  border: 1px solid #d5d5db;
+  border-radius: 6px;
+  background: white;
+}
+
+.ack-gate h2 {
+  margin: 0 0 0.25rem;
+  font-size: 1.05rem;
+}
+
+.ack-gate p {
+  margin: 0 0 0.75rem;
+}
+
+.ack-gate button {
+  padding: 0.5rem 0.85rem;
+  font: inherit;
+  border: 1px solid #174a7e;
+  border-radius: 4px;
+  background: #174a7e;
+  color: white;
+  cursor: pointer;
+}
+
+.examples {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.examples button,
+.retry {
+  padding: 0.5rem 0.85rem;
+  font: inherit;
+  border: 1px solid #174a7e;
+  border-radius: 4px;
+  background: white;
+  color: #174a7e;
+  cursor: pointer;
+}
+
+.composer {
+  display: grid;
+  gap: 0.5rem;
+  margin: 1.5rem 0;
+}
+
+.composer input {
+  padding: 0.65rem;
+  font: inherit;
+  border: 1px solid #777;
+  border-radius: 4px;
+}
+
+.composer input:disabled {
+  background: #f0f0f2;
+  color: #4a4a4a;
+}
+
+.composer button {
+  justify-self: start;
+  padding: 0.6rem 1.2rem;
+  font: inherit;
+  border: 1px solid #174a7e;
+  border-radius: 4px;
+  background: #174a7e;
+  color: white;
+  cursor: pointer;
+}
+
+.composer button:disabled,
+.examples button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.conversation {
+  display: grid;
+  gap: 1rem;
+}
+
+.turn {
+  padding: 1rem;
+  background: white;
+  border: 1px solid #d5d5db;
+  border-radius: 6px;
+}
+
+.turn h2 {
+  font-size: 1rem;
+  margin: 0 0 0.25rem;
+}
+
+.asked {
+  margin-top: 0;
+  font-weight: 600;
+}
+
+.answer a {
+  color: #0b4f9e;
+}
+
+.citations {
+  padding-left: 1.25rem;
+}
+
+.citation {
+  margin-bottom: 0.75rem;
+}
+
+.citation-heading {
+  margin: 0.25rem 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.source-section {
+  margin-top: 1rem;
+  padding: 0.75rem;
+  border: 1px solid #d5d5db;
+  border-radius: 4px;
+  background: #fafafa;
+}
+
+.source-section h3 {
+  margin-top: 0;
+  font-size: 1rem;
+}
+
+.source-fields {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 0.2rem 0.75rem;
+  margin: 0.5rem 0;
+}
+
+.source-fields dt {
+  font-weight: 600;
+}
+
+.source-fields dd {
+  margin: 0;
+}
+
+.section-text {
+  margin-bottom: 0;
+}
+
+.breadcrumbs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.35rem 0.75rem;
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.breadcrumbs li::after {
+  content: "›";
+  margin-left: 0.75rem;
+  color: #555;
+}
+
+.breadcrumbs li:last-child::after {
+  content: "";
+}
+
+.crumb {
+  border: 0;
+  background: none;
+  color: #0b4f9e;
+  font: inherit;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.crumb[aria-pressed="true"] {
+  font-weight: 700;
+}
+
+.version,
+.node-detail,
+.reason {
+  color: #444;
+  font-size: 0.9rem;
+}
+
+.node-detail {
+  margin: 0.35rem 0 0;
+}
+
+.refusal {
+  padding: 0.75rem;
+  background: #f0f4f8;
+  border-left: 4px solid #54799c;
+}
+
+.error {
+  padding: 0.75rem;
+  background: #fff2f2;
+  border-left: 4px solid #a12626;
+}
+
+.error .retry {
+  margin-top: 0.35rem;
+  border-color: #a12626;
+  color: #a12626;
+}
+
+.refusal h3,
+.error h3 {
+  margin-top: 0;
+  font-size: 1rem;
+}
+
+.disclaimer {
+  margin: 1rem 0 0;
+  padding: 0.6rem 0.75rem;
+  border: 1px solid #8a6d1f;
+  border-radius: 4px;
+  background: #fdf7e3;
+  color: #3f3310;
+  font-size: 0.9rem;
+}
+
+:focus-visible {
+  outline: 3px solid #0b4f9e;
+  outline-offset: 2px;
+}
